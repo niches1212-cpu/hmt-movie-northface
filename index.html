@@ -232,6 +232,26 @@ input:focus,select:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(0
 </div>
 
 
+<!-- 報名截止彈窗 -->
+<div id="regClosedModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:10000;align-items:center;justify-content:center;padding:20px">
+  <div style="background:#fff;border-radius:14px;max-width:360px;width:100%;padding:28px 24px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.4)">
+    <div style="font-size:38px;margin-bottom:8px">🔒</div>
+    <div style="font-size:17px;font-weight:700;color:#B91C1C;margin-bottom:10px">報名已截止</div>
+    <div style="font-size:14px;color:#374151;line-height:1.7;margin-bottom:18px">報名已截止，有任何需求請洽 EHS Winnie</div>
+    <button onclick="closeRegClosedModal()" style="background:#003A8C;color:#fff;border:0;border-radius:8px;padding:10px 28px;font-size:14px;font-weight:600;cursor:pointer">我知道了</button>
+  </div>
+</div>
+
+<!-- 餐點截止彈窗 -->
+<div id="closedModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;align-items:center;justify-content:center;padding:20px">
+  <div style="background:#fff;border-radius:14px;max-width:360px;width:100%;padding:28px 24px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.4)">
+    <div style="font-size:38px;margin-bottom:8px">🍿</div>
+    <div style="font-size:17px;font-weight:700;color:#003A8C;margin-bottom:10px">餐點登記已截止</div>
+    <div style="font-size:14px;color:#374151;line-height:1.7;margin-bottom:18px">餐點登記已截止，僅能訂位與換位。</div>
+    <button onclick="closeClosedModal()" style="background:#003A8C;color:#fff;border:0;border-radius:8px;padding:10px 28px;font-size:14px;font-weight:600;cursor:pointer">我知道了</button>
+  </div>
+</div>
+
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
@@ -243,6 +263,7 @@ const CFG={
   venue:'竹北享平方百老匯 Broadway Cinemas 4廳',date:'2026 年 12 月 2 日（三）',
   adminPass:'admin123',HBLUE:'#003A8C',
   // ★ 直接寫死在這裡，所有人開網頁都能連到 Google Sheets
+  mealClosed:true, // 餐點登記截止開關：true＝鎖定，false＝開放
   apiUrl:'https://script.google.com/macros/s/AKfycbyoWusneictPJcKo8pNgseoddw3DNOjk8M1RjvCEKDRwP7MBhScLGJSs0M3go-7ru6Y/exec',
   ticketBaseUrl:'https://niches1212-cpu.github.io/hmt-movie-northface',
 };
@@ -490,6 +511,7 @@ function onCompanyChange(){
 }
 
 async function doVerify(){
+  if(ST.mode==='new'&&!REG_OPEN){showRegClosedModal();return;}
   const name=($('iName')||{value:''}).value.trim();
   const id=($('iId')||{value:''}).value.trim();
   const msg=$('v0msg');
@@ -550,6 +572,7 @@ async function doVerify(){
 }
 
 async function confirmNonMember(){
+  if(!REG_OPEN){showRegClosedModal();return;}
   const name=window._pendingName||'';
   const id=window._pendingId||'';
   const compSel=($('iCompany')||{value:''}).value;
@@ -595,11 +618,12 @@ function step1(){
   <div class="fg">
     <label>套餐加購&ensp;<span style="font-size:11px;color:var(--text-dim);text-transform:none;letter-spacing:0">小食＋中杯飲料，NT$90/份（換熱狗堡/吉拿棒 +$30、特調飲料 +$15）</span></label>
     <div class="counter">
-      <button class="cbtn" onclick="adjMeal(-1)">−</button>
+      <button class="cbtn" onclick="adjMeal(-1)"${CFG.mealClosed?' disabled style="opacity:.4;cursor:not-allowed"':''}>−</button>
       <span class="cval" id="mealVal">${ST.meals}</span>
-      <button class="cbtn" onclick="adjMeal(1)">+</button>
+      <button class="cbtn" onclick="adjMeal(1)"${CFG.mealClosed?' disabled style="opacity:.4;cursor:not-allowed"':''}>+</button>
       <span style="font-size:12px;color:var(--text-dim);margin-left:6px">份</span>
     </div>
+    ${CFG.mealClosed?'<div class="alert alert-err" style="margin-top:8px">餐點登記已截止，僅能訂位與換位。</div>':''}
     <div id="mealChoices">${mealChoicesHtml()}</div>
   </div>
   <div class="fg">
@@ -619,13 +643,13 @@ function step1(){
   </div>
 </div>`;}
 
-function doStep1(){
+function doStep1(){if(CFG.mealClosed){ST.meals=0;ST.mealChoices=[];}
   const emailEl=$('iEmail');if(emailEl)ST.email=emailEl.value.trim();
   if(!ST.email||!ST.email.includes('@')||!ST.email.includes('.')){$('s1msg').innerHTML='<div class="alert alert-err">請填寫正確的 Email 地址。</div>';return;}
   goStep(2);
 }
 function adjComp(d){ST.companions=Math.max(0,Math.min(20,ST.companions+d));const v=$('compVal');if(v)v.textContent=ST.companions;}
-function adjMeal(d){ST.meals=Math.max(0,Math.min(20,ST.meals+d));const m=$('mealVal');if(m)m.textContent=ST.meals;renderMealChoices();}
+function adjMeal(d){if(CFG.mealClosed){showClosedModal();return;}ST.meals=Math.max(0,Math.min(20,ST.meals+d));const m=$('mealVal');if(m)m.textContent=ST.meals;renderMealChoices();}
 
 /* ── STEP 2 ── */
 function step2(){
@@ -962,6 +986,7 @@ async function openAdmin(){
   if(p!==CFG.adminPass){if(p!==null)alert('密碼錯誤。');return;}
   $('adminOverlay').style.display='block';document.body.style.overflow='hidden';
   $('adminPanel').innerHTML='<div style="text-align:center;padding:60px"><div class="spinner" style="margin:0 auto 16px;width:36px;height:36px;border-width:3px"></div><div style="color:var(--text-dim)">載入報名資料中...</div></div>';
+  await loadRegStatus();
   await renderAdmin();
 }
 function closeAdmin(){$('adminOverlay').style.display='none';document.body.style.overflow='';}
@@ -1053,6 +1078,7 @@ async function renderAdmin(){
       ${apiOk?'✅ Google Sheets 已連線，資料同步中':'⚠ 尚未設定 API，目前顯示本機暫存資料'}
     </div>
   </div>
+  ${regToggleHtml()}
   <div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap">
     <button class="btn btn-primary btn-sm" onclick="exportCSV()">📥 訂票清單 CSV</button>
     <button class="btn btn-ghost btn-sm" onclick="exportMeals()">🍿 備貨清單（餐點＋停車券）</button>
@@ -1524,8 +1550,25 @@ function resetAll(){clearTakenCache();ST={step:0,mode:'new',employee:null,email:
 
 /* ══ INIT ══ */
 // 頁面載入時先從 Sheets 抓社員名單，再 render
+let REG_OPEN=true;
+async function loadRegStatus(){try{const d=await apiCall('getStatus');REG_OPEN=d.regOpen!==false;}catch(e){REG_OPEN=true;}}
+function showRegClosedModal(){const m=document.getElementById('regClosedModal');if(m)m.style.display='flex';}
+function closeRegClosedModal(){const m=document.getElementById('regClosedModal');if(m)m.style.display='none';}
+async function toggleReg(){
+  const next=!REG_OPEN;
+  if(!confirm(next?'確定重新開放報名？':'確定關閉報名？關閉後新報名者進站會看到「報名已截止」視窗（已報名者仍可改位）。'))return;
+  try{await apiCall('setStatus',{key:CFG.adminPass,open:next?'1':'0'});REG_OPEN=next;
+    const b=$('regToggleBox');if(b)b.outerHTML=regToggleHtml();toast(next?'✅ 已開放報名':'🔒 已關閉報名');
+  }catch(e){alert('切換失敗：'+e.message+'\n（請確認 Apps Script 已更新並重新部署）');}
+}
+function regToggleHtml(){return `<div id="regToggleBox" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px;padding:12px 14px;border-radius:8px;border:1.5px solid ${REG_OPEN?'var(--green)':'var(--red)'};background:${REG_OPEN?'#F0FDF4':'#FEF2F2'}">
+    <div style="font-size:13px;font-weight:600;color:${REG_OPEN?'var(--green)':'var(--red)'}">${REG_OPEN?'🟢 報名開放中':'🔴 報名已關閉（新報名者進站會看到截止視窗）'}</div>
+    <button class="btn btn-sm ${REG_OPEN?'btn-danger':'btn-primary'}" onclick="toggleReg()">${REG_OPEN?'🔒 關閉報名':'🔓 重新開放報名'}</button></div>`;}
+function showClosedModal(){const m=document.getElementById('closedModal');if(m)m.style.display='flex';}
+function closeClosedModal(){const m=document.getElementById('closedModal');if(m)m.style.display='none';}
 async function init(){
-  await loadMembersFromSheets();
+  await Promise.all([loadMembersFromSheets(),loadRegStatus()]);
+  if(!REG_OPEN)showRegClosedModal();else if(CFG.mealClosed)showClosedModal();
   render();
 }
 init();
